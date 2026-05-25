@@ -27,7 +27,26 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="pt-BR" className="h-full">
+    <html lang="pt-BR" className="h-full" suppressHydrationWarning>
+      <head>
+        {/* Inline script runs before React hydrates — prevents dark/contrast/motion flash */}
+        <script dangerouslySetInnerHTML={{ __html: `
+try {
+  var raw = localStorage.getItem('acessibilidade');
+  var p = raw ? JSON.parse(raw) : null;
+  var cl = document.documentElement.classList;
+  var dark = p ? p.darkMode : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  if (dark) cl.add('dark-mode');
+  if (p) {
+    if (p.altoContraste)    cl.add('alto-contraste');
+    if (p.fonteDislexia)    cl.add('fonte-dislexia');
+    if (p.reduzirMovimento) cl.add('reduzir-movimento');
+    if (p.filtroVisual && p.filtroVisual !== 'nenhum') cl.add('filtro-' + p.filtroVisual);
+    if (p.tamanhoFonte)     document.documentElement.style.setProperty('--fonte-base', p.tamanhoFonte + 'px');
+  }
+} catch(e) {}
+        `}} />
+      </head>
       <body className="min-h-full flex flex-col bg-[var(--cor-fundo)] text-[var(--cor-texto)] antialiased">
         <Providers>
           {/* SVG invisível com matrizes de cor para filtros de daltonismo */}

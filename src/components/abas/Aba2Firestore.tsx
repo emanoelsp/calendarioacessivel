@@ -1,7 +1,7 @@
 'use client'
+import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useEventos } from '@/hooks/useEventos'
-import { useAcessibilidade } from '@/hooks/useAcessibilidade'
 import { criarSwal } from '@/lib/swalConfig'
 import { SecaoDemoTutorial } from '@/components/ui/SecaoDemoTutorial'
 import { PassoTutorial } from '@/components/ui/PassoTutorial'
@@ -16,14 +16,69 @@ const CalendarioInterativo = dynamic(
 
 const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? ''
 
+function erroFirebase(e: unknown): string {
+  if (e instanceof Error) {
+    // Firebase errors have a `code` property
+    const code = (e as Error & { code?: string }).code ?? ''
+    if (code === 'permission-denied') return 'PERMISSION_DENIED — Regras do Firestore estão bloqueando a escrita. Abra Firebase Console → Firestore → Regras e libere o acesso.'
+    if (code === 'not-found') return 'NOT_FOUND — Banco Firestore não existe. Crie em Firebase Console → Firestore Database.'
+    if (code === 'unavailable') return 'UNAVAILABLE — Sem conexão com o servidor do Firestore.'
+    return `${code ? `[${code}] ` : ''}${e.message}`
+  }
+  return String(e)
+}
+
 function DemoFirestore() {
   const { eventos, carregando, erro, criar, atualizar, remover, recarregar } = useEventos()
-  const { estado } = useAcessibilidade()
+  const [testando, setTestando] = useState(false)
+
+  async function testarConexao() {
+    const Swal = await criarSwal()
+    setTestando(true)
+    Swal.fire({ title: 'Testando Firestore...', text: 'Tentando criar e ler um documento de teste.', didOpen: () => Swal.showLoading(), allowOutsideClick: false })
+
+    try {
+      const { addDoc, deleteDoc, collection, doc } = await import('firebase/firestore')
+      const { db } = await import('@/lib/firebase')
+      const col = collection(db, 'eventos')
+
+      // Tenta escrever
+      const ref = await addDoc(col, {
+        titulo: '_teste_diagnostico_',
+        inicio: new Date(),
+        diaInteiro: true,
+        cor: '#3B82F6',
+        categoria: 'outro',
+        criadoEm: new Date(),
+      })
+
+      // Se chegou aqui, a escrita funcionou — limpa o documento de teste
+      await deleteDoc(doc(db, 'eventos', ref.id))
+
+      await Swal.fire({
+        icon: 'success',
+        title: 'Firestore funcionando!',
+        html: `
+          <p style="font-size:14px">Escrita e leitura confirmadas no projeto <strong>${projectId}</strong>.</p>
+          <p style="font-size:12px;color:#6b7280;margin-top:8px">Agora clique em uma data no calendário para criar eventos reais.</p>
+        `,
+      })
+    } catch (e) {
+      await Swal.fire({
+        icon: 'error',
+        title: 'Falha no Firestore',
+        html: `<pre style="text-align:left;font-size:11px;background:#f3f4f6;padding:12px;border-radius:8px;overflow:auto;white-space:pre-wrap">${erroFirebase(e)}</pre>`,
+        confirmButtonText: 'Entendido',
+      })
+    } finally {
+      setTestando(false)
+    }
+  }
 
   async function handleDateClick(dataStr: string, diaInteiro: boolean) {
     const Swal = await criarSwal()
     const { value } = await Swal.fire({
-      title: 'Novo evento (Firestore)',
+      title: 'Novo evento',
       html: `
         <label for="sw-titulo" style="display:block;text-align:left;font-weight:600;margin-bottom:4px">Título *</label>
         <input id="sw-titulo" class="swal2-input" placeholder="Nome do evento" style="margin:0 0 12px" />
@@ -54,12 +109,12 @@ function DemoFirestore() {
     if (!value) return
 
     const dados: EventoFormData = {
-      titulo:     value.titulo,
-      inicio:     diaInteiro ? dataStr : `${dataStr}T00:00:00`,
+      titulo:    value.titulo,
+      inicio:    diaInteiro ? dataStr : `${dataStr}T00:00:00`,
       diaInteiro,
-      cor:        CATEGORIAS[value.categoria as Evento['categoria']].cor,
-      categoria:  value.categoria as Evento['categoria'],
-      descricao:  value.descricao,
+      cor:       CATEGORIAS[value.categoria as Evento['categoria']].cor,
+      categoria: value.categoria as Evento['categoria'],
+      descricao: value.descricao || undefined,
     }
 
     try {
@@ -71,11 +126,12 @@ function DemoFirestore() {
         timer: 3000,
         showConfirmButton: false,
       })
-    } catch {
+    } catch (e) {
       await Swal.fire({
         icon: 'error',
         title: 'Erro ao salvar',
-        text: 'Verifique as credenciais Firebase e as regras do Firestore.',
+        html: `<pre style="text-align:left;font-size:11px;background:#f3f4f6;padding:12px;border-radius:8px;overflow:auto;white-space:pre-wrap">${erroFirebase(e)}</pre>`,
+        confirmButtonText: 'Entendido',
       })
     }
   }
@@ -111,8 +167,8 @@ function DemoFirestore() {
         try {
           await atualizar(evento.id, { titulo: novoTitulo })
           await Swal.fire({ icon: 'success', title: 'Atualizado!', timer: 2000, showConfirmButton: false })
-        } catch {
-          await Swal.fire({ icon: 'error', title: 'Erro ao atualizar', text: 'Verifique as regras do Firestore.' })
+        } catch (e) {
+          await Swal.fire({ icon: 'error', title: 'Erro ao atualizar', text: erroFirebase(e) })
         }
       }
     } else if (isDenied) {
@@ -130,8 +186,8 @@ function DemoFirestore() {
         try {
           await remover(evento.id)
           await Swal.fire({ icon: 'success', title: 'Removido!', timer: 2000, showConfirmButton: false })
-        } catch {
-          await Swal.fire({ icon: 'error', title: 'Erro ao remover', text: 'Verifique as regras do Firestore.' })
+        } catch (e) {
+          await Swal.fire({ icon: 'error', title: 'Erro ao remover', text: erroFirebase(e) })
         }
       }
     }
@@ -158,7 +214,7 @@ function DemoFirestore() {
         <span className="text-2xl flex-shrink-0" aria-hidden="true">
           {erro ? '❌' : projectId ? '🔥' : '⚠️'}
         </span>
-        <div>
+        <div className="flex-1 min-w-0">
           <p className={`font-semibold text-sm ${
             erro ? 'text-red-800 dark:text-red-200' : projectId ? 'text-emerald-800 dark:text-emerald-200' : 'text-amber-800 dark:text-amber-200'
           }`}>
@@ -176,14 +232,36 @@ function DemoFirestore() {
               : 'Adicione as variáveis NEXT_PUBLIC_FIREBASE_* no .env.local')}
           </p>
         </div>
-        <button
-          onClick={() => recarregar()}
-          aria-label="Recarregar eventos do Firestore"
-          className="ml-auto text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500"
-        >
-          ↺ Recarregar
-        </button>
+        <div className="flex gap-2 flex-shrink-0">
+          <button
+            onClick={testarConexao}
+            disabled={testando || !projectId}
+            aria-label="Testar conexão com Firestore"
+            className="text-xs px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500"
+          >
+            {testando ? '⏳' : '🔍'} Diagnosticar
+          </button>
+          <button
+            onClick={() => recarregar()}
+            aria-label="Recarregar eventos do Firestore"
+            className="text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500"
+          >
+            ↺ Recarregar
+          </button>
+        </div>
       </div>
+
+      {/* Alerta de regras se houve erro de leitura */}
+      {erro && (
+        <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
+          <strong>Provável causa:</strong> Regras do Firestore bloqueando acesso. No{' '}
+          <strong>Firebase Console → Firestore Database → Regras</strong>, verifique se está assim:
+          <code className="block mt-2 bg-amber-100 dark:bg-amber-900 p-2 rounded font-mono">
+            {'allow read, write: if true;'}
+          </code>
+          <p className="mt-1">Ou clique em <strong>Diagnosticar</strong> acima para ver o erro exato.</p>
+        </div>
+      )}
 
       <p className="text-xs text-slate-500 dark:text-slate-400">
         Clique em uma data para criar • Clique em evento para editar/remover • Arraste para mover — tudo persiste no Firestore
@@ -229,11 +307,33 @@ NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
 NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abc123`}
             />
             <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950 p-3 rounded-lg mt-2">
-              ⚠️ Reinicie o servidor (<code>npm run dev</code>) após alterar o <code>.env.local</code> para que as variáveis sejam carregadas.
+              ⚠️ Reinicie o servidor (<code>npm run dev</code>) após alterar o <code>.env.local</code>.
             </p>
           </PassoTutorial>
 
-          <PassoTutorial numero={3} titulo="Configurar o Firebase SDK">
+          <PassoTutorial numero={3} titulo="Regras de segurança do Firestore (passo mais importante)">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mb-2">
+              A causa mais comum de eventos não salvarem são as regras do Firestore. No Firebase Console vá em{' '}
+              <strong>Firestore Database → Regras</strong> e publique:
+            </p>
+            <BlocoCode
+              linguagem="js"
+              arquivo="Firestore → Regras"
+              codigo={`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /eventos/{eventoId} {
+      allow read, write: if true;
+    }
+  }
+}`}
+            />
+            <p className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950 p-3 rounded-lg mt-2">
+              🔴 O modo teste expira em 30 dias. Se criou o projeto há mais de 30 dias, as regras já venceram — republique.
+            </p>
+          </PassoTutorial>
+
+          <PassoTutorial numero={4} titulo="Configurar o Firebase SDK">
             <BlocoCode
               linguagem="ts"
               arquivo="src/lib/firebase.ts"
@@ -249,32 +349,9 @@ const firebaseConfig = {
   appId:             process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 }
 
-// getApps() evita reinicializar em hot-reload do Next.js
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
 export const db = getFirestore(app)`}
             />
-          </PassoTutorial>
-
-          <PassoTutorial numero={4} titulo="Regras de segurança do Firestore">
-            <BlocoCode
-              linguagem="js"
-              arquivo="Firestore → Regras"
-              codigo={`// Para desenvolvimento — permite tudo
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /eventos/{eventoId} {
-      allow read, write: if true;
-    }
-  }
-}
-
-// Para produção — exige autenticação
-// allow read, write: if request.auth != null;`}
-            />
-            <p className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950 p-3 rounded-lg mt-2">
-              🔴 Se os eventos não salvam, vá no <strong>Firebase Console → Firestore → Regras</strong> e verifique se o acesso está liberado.
-            </p>
           </PassoTutorial>
 
           <PassoTutorial numero={5} titulo="Service de CRUD — eventosService.ts">
@@ -308,8 +385,8 @@ export async function listarEventos(): Promise<Evento[]> {
     return {
       id:         d.id,
       titulo:     data.titulo,
-      inicio:     tsToIso(data.inicio)!,
-      fim:        tsToIso(data.fim) ?? undefined,
+      inicio:     tsToIso(data.inicio as Timestamp)!,
+      fim:        tsToIso(data.fim as Timestamp | null) ?? undefined,
       diaInteiro: data.diaInteiro,
       cor:        data.cor,
       categoria:  data.categoria,
@@ -318,12 +395,10 @@ export async function listarEventos(): Promise<Evento[]> {
 }
 
 export async function atualizarEvento(id: string, dados: Partial<EventoFormData>) {
-  await updateDoc(doc(db, 'eventos', id), {
-    ...dados,
-    ...(dados.inicio && { inicio: new Date(dados.inicio) }),
-    ...(dados.fim    && { fim:    new Date(dados.fim)    }),
-    atualizadoEm: serverTimestamp(),
-  })
+  const payload: Record<string, unknown> = { ...dados, atualizadoEm: serverTimestamp() }
+  if (dados.inicio) payload.inicio = new Date(dados.inicio)
+  if (dados.fim)    payload.fim    = new Date(dados.fim)
+  await updateDoc(doc(db, 'eventos', id), payload)
 }
 
 export async function removerEvento(id: string) {
@@ -345,7 +420,19 @@ export function useEventos() {
   const [carregando, setCarregando] = useState(true)
   const [erro,       setErro]       = useState<string | null>(null)
 
-  // Carrega do Firestore na montagem
+  const recarregar = useCallback(async () => {
+    setErro(null)
+    try {
+      const lista = await listarEventos()
+      setEventos(lista)
+    } catch (e) {
+      setErro('Erro ao carregar eventos. Verifique as regras do Firestore.')
+      console.error(e)
+    } finally {
+      setCarregando(false)
+    }
+  }, [])
+
   useEffect(() => {
     let cancelado = false
     async function carregar() {
@@ -354,6 +441,7 @@ export function useEventos() {
         if (!cancelado) setEventos(lista)
       } catch (e) {
         if (!cancelado) setErro('Erro ao carregar eventos.')
+        console.error(e)
       } finally {
         if (!cancelado) setCarregando(false)
       }
@@ -362,17 +450,9 @@ export function useEventos() {
     return () => { cancelado = true }
   }, [])
 
-  const recarregar = useCallback(async () => {
-    try {
-      const lista = await listarEventos()
-      setEventos(lista)
-    } catch (e) { console.error(e) }
-    finally { setCarregando(false) }
-  }, [])
-
-  const criar    = async (d: EventoFormData) => { await criarEvento(d);        recarregar() }
-  const atualizar = async (id: string, d: Partial<EventoFormData>) => { await atualizarEvento(id, d); recarregar() }
-  const remover  = async (id: string)        => { await removerEvento(id);     recarregar() }
+  const criar     = useCallback(async (d: EventoFormData) => { await criarEvento(d); recarregar() }, [recarregar])
+  const atualizar = useCallback(async (id: string, d: Partial<EventoFormData>) => { await atualizarEvento(id, d); recarregar() }, [recarregar])
+  const remover   = useCallback(async (id: string) => { await removerEvento(id); recarregar() }, [recarregar])
 
   return { eventos, carregando, erro, criar, atualizar, remover, recarregar }
 }`}

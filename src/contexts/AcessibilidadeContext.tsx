@@ -54,19 +54,20 @@ interface ContextType {
 
 const Ctx = createContext<ContextType | null>(null)
 
-function estadoInicial(): EstadoAcessibilidade {
-  if (typeof window === 'undefined') return PADRAO
-  const s = lerStorage()
-  const temSalvo = Boolean(localStorage.getItem('acessibilidade'))
-  return {
-    ...s,
-    darkMode:         temSalvo ? s.darkMode         : window.matchMedia('(prefers-color-scheme: dark)').matches,
-    reduzirMovimento: temSalvo ? s.reduzirMovimento : window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  }
-}
-
 export function AcessibilidadeProvider({ children }: { children: React.ReactNode }) {
-  const [estado, setEstado] = useState<EstadoAcessibilidade>(estadoInicial)
+  // Always start with PADRAO so SSR and first client render match (no hydration mismatch)
+  const [estado, setEstado] = useState<EstadoAcessibilidade>(PADRAO)
+
+  // After mount, overwrite with persisted prefs + system defaults
+  useEffect(() => {
+    const s = lerStorage()
+    const temSalvo = Boolean(localStorage.getItem('acessibilidade'))
+    setEstado({
+      ...s,
+      darkMode:         temSalvo ? s.darkMode         : window.matchMedia('(prefers-color-scheme: dark)').matches,
+      reduzirMovimento: temSalvo ? s.reduzirMovimento : window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    })
+  }, [])
 
   // Aplica CSS e persiste sempre que o estado mudar
   useEffect(() => {
