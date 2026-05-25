@@ -1,0 +1,241 @@
+@import "tailwindcss";
+
+/* ─── Tokens de design ─────────────────────────────────────── */
+:root {
+  --fonte-base:    1rem;
+  --cor-fundo:     #F8F9FA;
+  --cor-texto:     #1E293B;
+  --cor-primaria:  #2563EB;
+  --cor-borda:     #E2E8F0;
+  --cor-foco:      #EA580C;
+  --sombra-foco:   0 0 0 3px rgba(234, 88, 12, 0.3);
+}
+
+/* Dark mode automático (preferência do SO) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cor-fundo:    #0F172A;
+    --cor-texto:    #E2E8F0;
+    --cor-primaria: #60A5FA;
+    --cor-borda:    #334155;
+  }
+}
+
+/* Dark mode manual */
+html.dark-mode {
+  --cor-fundo:    #0F172A;
+  --cor-texto:    #E2E8F0;
+  --cor-primaria: #60A5FA;
+  --cor-borda:    #334155;
+}
+
+/* Alto contraste */
+html.alto-contraste {
+  --cor-fundo:    #000000;
+  --cor-texto:    #FFFFFF;
+  --cor-primaria: #FFFF00;
+  --cor-borda:    #FFFFFF;
+  --cor-foco:     #FFFF00;
+}
+
+/* Filtros de daltonismo */
+html.filtro-protanopia   { filter: url('#filtro-protanopia');   }
+html.filtro-deuteranopia { filter: url('#filtro-deuteranopia'); }
+html.filtro-tritanopia   { filter: url('#filtro-tritanopia');   }
+html.filtro-acromatopsia { filter: grayscale(100%);              }
+
+/* Fonte dislexia */
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('https://fonts.cdnfonts.com/s/13757/OpenDyslexic-Regular.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+html.fonte-dislexia body,
+html.fonte-dislexia p,
+html.fonte-dislexia span,
+html.fonte-dislexia li,
+html.fonte-dislexia td,
+html.fonte-dislexia th,
+html.fonte-dislexia label,
+html.fonte-dislexia input,
+html.fonte-dislexia textarea,
+html.fonte-dislexia select {
+  font-family: 'OpenDyslexic', sans-serif !important;
+  line-height:    1.8 !important;
+  letter-spacing: 0.05em !important;
+}
+
+/* ─── Tipografia base ───────────────────────────────────────── */
+body {
+  font-size:      var(--fonte-base);
+  line-height:    1.6;
+  letter-spacing: 0.015em;
+  background:     var(--cor-fundo);
+  color:          var(--cor-texto);
+  font-family:    system-ui, -apple-system, sans-serif;
+}
+
+/* ─── Foco acessível ──────────────────────────────────────── */
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline:        3px solid var(--cor-foco);
+  outline-offset: 2px;
+  border-radius:  4px;
+  box-shadow:     var(--sombra-foco);
+}
+
+/* ─── Redução de movimento ───────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration:        0.01ms !important;
+    animation-iteration-count: 1      !important;
+    transition-duration:       0.01ms !important;
+    scroll-behavior:           auto   !important;
+  }
+  .swal2-show,
+  .swal2-hide {
+    animation: none !important;
+    transition: none !important;
+  }
+  .fc-view-harness,
+  .fc-event {
+    transition: none !important;
+    animation:  none !important;
+  }
+}
+
+html.reduzir-movimento *,
+html.reduzir-movimento *::before,
+html.reduzir-movimento *::after {
+  animation-duration:        0.01ms !important;
+  animation-iteration-count: 1      !important;
+  transition-duration:       0.01ms !important;
+  scroll-behavior:           auto   !important;
+}
+html.reduzir-movimento .swal2-show,
+html.reduzir-movimento .swal2-hide {
+  animation: none !important;
+  transition: none !important;
+}
+html.reduzir-movimento .fc-view-harness,
+html.reduzir-movimento .fc-event {
+  transition: none !important;
+  animation:  none !important;
+}
+
+/* ─── FullCalendar: overrides de estilo ─────────────────── */
+.fc {
+  font-size: 0.875em;
+}
+.fc .fc-button {
+  background-color: var(--cor-primaria) !important;
+  border-color:     var(--cor-primaria) !important;
+  font-size:        0.8rem !important;
+  padding:          0.3rem 0.7rem !important;
+  font-weight:      600 !important;
+  transition:       opacity 0.15s !important;
+}
+.fc .fc-button:hover {
+  opacity: 0.85 !important;
+}
+.fc .fc-button:focus-visible {
+  outline:    3px solid var(--cor-foco) !important;
+  outline-offset: 2px !important;
+}
+.fc .fc-button-active {
+  opacity: 0.7 !important;
+}
+.fc-theme-standard td,
+.fc-theme-standard th {
+  border-color: var(--cor-borda) !important;
+}
+.fc-daygrid-day:hover {
+  background: rgba(37, 99, 235, 0.04) !important;
+}
+.fc-event {
+  cursor: pointer;
+  border-radius: 5px !important;
+  border:        none !important;
+  padding:       2px 5px !important;
+}
+.fc-event:focus-visible {
+  outline:        3px solid var(--cor-foco) !important;
+  outline-offset: 1px !important;
+}
+
+/* Dark mode no FullCalendar */
+html.dark-mode .fc-theme-standard td,
+html.dark-mode .fc-theme-standard th {
+  border-color: #334155 !important;
+}
+html.dark-mode .fc-daygrid-day-number,
+html.dark-mode .fc-col-header-cell-cushion,
+html.dark-mode .fc-toolbar-title {
+  color: #E2E8F0 !important;
+}
+html.dark-mode .fc-button:not(.fc-button-active) {
+  background-color: #1E40AF !important;
+  border-color:     #1E40AF !important;
+}
+html.dark-mode .fc-daygrid-day:hover {
+  background: rgba(96, 165, 250, 0.08) !important;
+}
+html.dark-mode .fc-scrollgrid {
+  border-color: #334155 !important;
+}
+html.dark-mode .fc-daygrid-body,
+html.dark-mode .fc-timegrid-body {
+  background: #0F172A !important;
+}
+html.dark-mode .fc-timegrid-slot-label-cushion {
+  color: #94A3B8 !important;
+}
+html.dark-mode .fc-daygrid-day.fc-day-today,
+html.dark-mode .fc-timegrid-col.fc-day-today {
+  background: rgba(96, 165, 250, 0.08) !important;
+}
+
+/* Tailwind custom utilities */
+@theme {
+  --font-dyslexic: 'OpenDyslexic', sans-serif;
+}
+
+/* ─── SweetAlert2 overrides ─────────────────────────────── */
+.swal-popup-acessivel {
+  border-radius: 16px !important;
+}
+.swal2-label {
+  display: block;
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+}
+.swal-btn-confirmar {
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+}
+.swal-btn-cancelar {
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+}
+
+/* ─── Utilitários ───────────────────────────────────────── */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border-width: 0 !important;
+}
